@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cosmos DB — High-Level Guide</title>
+  <style>
+    :root { --bg:#07111f; --panel:#101d30; --panel2:#172842; --text:#edf5ff; --muted:#9fb3c9; --blue:#55b7ff; --cyan:#62e4d5; --orange:#ffbd66; --line:#35506c; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:Inter,Segoe UI,Arial,sans-serif; background:radial-gradient(circle at 80% 0,#123054 0,transparent 35%),var(--bg); color:var(--text); }
+    main { width:min(1080px,92%); margin:auto; padding:48px 0 70px; }
+    h1 { font-size:clamp(2rem,5vw,3.8rem); margin:0 0 12px; letter-spacing:-.04em; }
+    h1 span { color:var(--blue); }
+    h2 { margin:0 0 20px; font-size:1.5rem; }
+    p { color:var(--muted); line-height:1.65; }
+    .lead { max-width:750px; font-size:1.08rem; }
+    section { margin-top:44px; }
+    .hierarchy { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; align-items:center; }
+    .node { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; min-height:140px; position:relative; }
+    .node:not(:last-child)::after { content:"→"; position:absolute; right:-20px; top:50%; z-index:2; color:var(--cyan); font-size:1.6rem; }
+    .node b { display:block; color:var(--blue); margin-bottom:9px; }
+    .node small { color:var(--muted); line-height:1.5; }
+    .key-box { display:grid; grid-template-columns:1fr 1fr; gap:18px; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:24px; }
+    .partition { display:flex; gap:8px; align-items:stretch; }
+    .shard { flex:1; background:var(--panel2); border-radius:10px; padding:14px 8px; text-align:center; color:var(--cyan); }
+    .crud-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    button { border:1px solid var(--line); border-radius:10px; color:var(--text); background:var(--panel); padding:10px 18px; cursor:pointer; font:inherit; }
+    button:hover, button:focus-visible { border-color:var(--blue); }
+    button.active { background:var(--blue); color:#04101c; border-color:var(--blue); font-weight:700; }
+    .demo { display:grid; grid-template-columns:.8fr 1.2fr; gap:18px; }
+    .explain, pre { margin:0; border:1px solid var(--line); border-radius:16px; background:var(--panel); padding:22px; min-height:260px; }
+    .operation { color:var(--orange); text-transform:uppercase; letter-spacing:.12em; font-size:.75rem; font-weight:700; }
+    pre { overflow:auto; color:#d9eaff; line-height:1.6; white-space:pre-wrap; }
+    code { font-family:Cascadia Code,Consolas,monospace; }
+    .flow { margin-top:18px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; color:var(--muted); }
+    .flow span { background:var(--panel2); padding:7px 10px; border-radius:8px; }
+    .flow i { color:var(--cyan); font-style:normal; }
+    .quick-start { display:grid; grid-template-columns:.75fr 1.25fr; gap:18px; }
+    .quick-start .steps { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:22px; }
+    .quick-start ol { margin:14px 0 0; padding-left:22px; color:var(--muted); line-height:1.8; }
+    .quick-start pre { min-height:0; }
+    .notice { margin-top:14px; padding:12px 14px; background:var(--panel2); border-left:3px solid var(--orange); color:var(--muted); border-radius:8px; }
+    .tips { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+    .tip { background:var(--panel); border-radius:14px; padding:18px; border-top:3px solid var(--cyan); }
+    .tip b { display:block; margin-bottom:7px; }
+    .tip p { margin:0; font-size:.92rem; }
+    @media (max-width:760px) { .hierarchy,.tips { grid-template-columns:1fr 1fr; } .node:not(:last-child)::after { display:none; } .key-box,.demo,.quick-start { grid-template-columns:1fr; } }
+    @media (max-width:470px) { .hierarchy,.tips { grid-template-columns:1fr; } main { padding-top:28px; } }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="operation">Azure NoSQL database</div>
+    <h1>Understand <span>Cosmos DB</span></h1>
+    <p class="lead">Cosmos DB stores JSON documents called <strong>items</strong>. You organize them into containers and distribute them with a partition key so Azure can find and scale the data efficiently.</p>
+  </header>
+
+  <section>
+    <h2>1. The structure</h2>
+    <div class="hierarchy">
+      <div class="node"><b>Account</b><small>Your Azure Cosmos DB service and endpoint. It controls regions, networking, and authentication.</small></div>
+      <div class="node"><b>Database</b><small>A logical grouping for containers. This Python example uses <code>nora-copy-db</code>.</small></div>
+      <div class="node"><b>Container</b><small>Holds items and defines the partition-key path. Your example uses <code>items</code>.</small></div>
+      <div class="node"><b>Item</b><small>A JSON document with a required string <code>id</code> and your partition-key field.</small></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>2. The partition key</h2>
+    <div class="key-box">
+      <div>
+        <p><strong>The sample container uses <code>/partition_key</code>.</strong></p>
+        <p>Cosmos DB groups items by this value. A good key has many values and spreads requests evenly. For customer data, a customer or tenant ID is often useful.</p>
+      </div>
+      <div class="partition" aria-label="Example physical partitions">
+        <div class="shard">customer-1<br><small>items</small></div>
+        <div class="shard">customer-2<br><small>items</small></div>
+        <div class="shard">customer-3<br><small>items</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>3. Python quick start: <code>nora-copy-db</code></h2>
+    <div class="quick-start">
+      <div class="steps">
+        <div class="operation">Command Prompt</div>
+        <h2>Connect in four steps</h2>
+        <ol>
+          <li>Install the Azure Cosmos SDK.</li>
+          <li>Set your key for this terminal session.</li>
+          <li>Find the container, then list its items.</li>
+          <li>Run point CRUD operations.</li>
+        </ol>
+        <div class="notice">Use your real key only in the terminal. Never paste it into Python or HTML files.</div>
+      </div>
+      <pre><code>REM 1. Install the SDK
+python -m pip install azure-cosmos
+
+REM 2. Set the key in Command Prompt
+set "COSMOS_KEY=YOUR_COSMOS_KEY"
+
+REM 3. Find the existing container name
+python cosmos_crud.py containers
+
+REM List items (replace YOUR_CONTAINER)
+python cosmos_crud.py --container YOUR_CONTAINER list
+
+REM 4. CRUD examples
+python cosmos_crud.py --container YOUR_CONTAINER create 1 customer-42 "{\"name\":\"Uday\"}"
+python cosmos_crud.py --container YOUR_CONTAINER read 1 customer-42
+python cosmos_crud.py --container YOUR_CONTAINER update 1 customer-42 "{\"name\":\"Updated\"}"
+python cosmos_crud.py --container YOUR_CONTAINER delete 1 customer-42</code></pre>
+    </div>
+    <p>The script now uses <code>nora-copy-db</code> by default. Replace <code>YOUR_CONTAINER</code> with the name returned by the first command.</p>
+  </section>
+
+  <section>
+    <h2>4. Follow a CRUD operation</h2>
+    <div class="crud-tabs" role="tablist" aria-label="CRUD operations">
+      <button class="active" data-op="create" type="button">Create</button>
+      <button data-op="read" type="button">Read</button>
+      <button data-op="update" type="button">Update</button>
+      <button data-op="delete" type="button">Delete</button>
+    </div>
+    <div class="demo">
+      <div class="explain">
+        <div id="op-label" class="operation">Create</div>
+        <h2 id="op-title">Add a JSON item</h2>
+        <p id="op-text">The item is routed using <code>partition_key</code>. Its <code>id</code> must be unique inside that logical partition.</p>
+        <div class="flow"><span>Python app</span><i>→</i><span>Cosmos endpoint</span><i>→</i><span id="flow-end">customer-42 partition</span></div>
+      </div>
+      <pre><code id="op-code"></code></pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>5. Keep these ideas in mind</h2>
+    <div class="tips">
+      <div class="tip"><b>RU cost</b><p>Every operation consumes Request Units. Point reads using both ID and partition key are usually efficient.</p></div>
+      <div class="tip"><b>Schema flexibility</b><p>Items can have different fields, but your application should still validate important data.</p></div>
+      <div class="tip"><b>Security</b><p>Keep keys outside source code. Use environment variables for learning and managed identity in Azure applications.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+  const operations = {
+    create: {
+      title: "Add a JSON item",
+      text: "The item is routed using partition_key. Its id must be unique inside that logical partition.",
+      end: "customer-42 partition",
+      code: `item = {\n  "id": "1",\n  "partition_key": "customer-42",\n  "name": "Uday"\n}\n\ncontainer.create_item(body=item)`
+    },
+    read: {
+      title: "Fetch one exact item",
+      text: "Provide both the item ID and partition-key value. This is a fast point read because Cosmos DB knows exactly where to look.",
+      end: "item 1",
+      code: `item = container.read_item(\n  item="1",\n  partition_key="customer-42"\n)\n\nprint(item)`
+    },
+    update: {
+      title: "Replace the item",
+      text: "Read the item, change its fields, then replace it. The id and partition key should remain unchanged.",
+      end: "new item version",
+      code: `item = container.read_item(\n  item="1",\n  partition_key="customer-42"\n)\nitem["name"] = "Updated"\ncontainer.replace_item(item="1", body=item)`
+    },
+    delete: {
+      title: "Remove the item",
+      text: "Deletion also needs both ID and partition key so Cosmos DB can route the request to the correct logical partition.",
+      end: "item removed",
+      code: `container.delete_item(\n  item="1",\n  partition_key="customer-42"\n)`
+    }
+  };
+
+  const buttons = document.querySelectorAll("[data-op]");
+  function showOperation(name) {
+    const op = operations[name];
+    document.getElementById("op-label").textContent = name;
+    document.getElementById("op-title").textContent = op.title;
+    document.getElementById("op-text").textContent = op.text;
+    document.getElementById("flow-end").textContent = op.end;
+    document.getElementById("op-code").textContent = op.code;
+    buttons.forEach(button => button.classList.toggle("active", button.dataset.op === name));
+  }
+  buttons.forEach(button => button.addEventListener("click", () => showOperation(button.dataset.op)));
+  showOperation("create");
+</script>
+</body>
+</html>
