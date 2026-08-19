@@ -36,6 +36,21 @@ List the containers in `nora-copy-db`:
 python cosmos_crud.py containers
 ```
 
+## Microsoft Entra authentication
+
+`cosmos_aad_crud.py` uses `DefaultAzureCredential`, so it does not need an
+account key. Sign in with Azure CLI before running it locally:
+
+```cmd
+az login
+python cosmos_aad_crud.py containers
+python cosmos_aad_crud.py --container YOUR_CONTAINER list
+```
+
+If your account has the **Cosmos DB Built-in Data Reader** role, you can list
+and read data. Create, update, and delete commands require the **Cosmos DB
+Built-in Data Contributor** role.
+
 Use the returned container name in the commands below. You can set it once:
 
 ```cmd
